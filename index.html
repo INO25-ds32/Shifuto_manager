@@ -1,0 +1,1055 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>統合シフト作成ツール</title>
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@4/dist/tesseract.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', 'Yu Gothic', 'Meiryo', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 10
+            00px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+        }
+
+        header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        header h1 {
+            font-size: 2em;
+            margin-bottom: 5px;
+        }
+
+        .content {
+            padding: 30px;
+        }
+
+        /* タブナビゲーション */
+        .tab-navigation {
+            display: flex;
+            gap: 0;
+            margin-bottom: 30px;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        .nav-tab {
+            flex: 1;
+            padding: 15px 20px;
+            background: #e0e0e0;
+            border: none;
+            cursor: pointer;
+            font-size: 1.1em;
+            font-weight: 600;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            text-decoration: none;
+            color: #2c3e50;
+        }
+
+        .nav-tab:hover {
+            background: #d0d0d0;
+            transform: translateY(-2px);
+        }
+
+        .tool-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 25px;
+            margin: 30px 0;
+        }
+
+        .tool-card {
+            background: white;
+            border-radius: 12px;
+            padding: 30px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            text-decoration: none;
+            color: inherit;
+            transition: all 0.3s;
+            border: 2px solid #e0e0e0;
+        }
+
+        .tool-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.3);
+            border-color: #667eea;
+        }
+
+        .tool-card-icon {
+            font-size: 3.5em;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+
+        .tool-card h3 {
+            color: #667eea;
+            font-size: 1.5em;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+
+        .tool-card p {
+            color: #7f8c8d;
+            line-height: 1.6;
+            text-align: center;
+            margin-bottom: 15px;
+        }
+
+        .tool-card ul {
+            list-style: none;
+            padding: 0;
+            margin: 15px 0;
+        }
+
+        .tool-card li {
+            padding: 8px 0;
+            color: #2c3e50;
+            font-size: 0.95em;
+        }
+
+        .tool-card li:before {
+            content: "✓ ";
+            color: #27ae60;
+            font-weight: bold;
+            margin-right: 8px;
+        }
+
+        .tool-card-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 12px 25px;
+            border-radius: 8px;
+            font-weight: 600;
+            display: block;
+            text-align: center;
+            margin-top: 20px;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .section {
+            margin-bottom: 30px;
+        }
+
+        .section h2 {
+            color: #667eea;
+            margin-bottom: 15px;
+            font-size: 1.3em;
+            border-bottom: 2px solid #667eea;
+            padding-bottom: 8px;
+        }
+
+        .upload-area {
+            border: 3px dashed #667eea;
+            border-radius: 12px;
+            padding: 40px;
+            text-align: center;
+            background: #f8f9fa;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .upload-area:hover {
+            border-color: #764ba2;
+            background: #f0f2ff;
+            transform: scale(1.02);
+        }
+
+        .upload-area.dragover {
+            border-color: #27ae60;
+            background: #e8f5e9;
+        }
+
+        .upload-icon {
+            font-size: 3em;
+            margin-bottom: 15px;
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        .preview-image {
+            max-width: 100%;
+            max-height: 400px;
+            margin: 20px 0;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        .loading {
+            text-align: center;
+            padding: 30px;
+            display: none;
+        }
+
+        .loading.active {
+            display: block;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 15px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .input-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 5px;
+            color: #2c3e50;
+        }
+
+        input[type="text"],
+        input[type="date"],
+        input[type="number"],
+        textarea {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 1em;
+            transition: border-color 0.3s;
+        }
+
+        input:focus,
+        textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        textarea {
+            resize: vertical;
+            min-height: 120px;
+            font-family: 'Consolas', monospace;
+        }
+
+        .hint {
+            font-size: 0.9em;
+            color: #7f8c8d;
+            margin-top: 5px;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 12px 30px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1.1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            width: 100%;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn:disabled {
+            background: #bdc3c7;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .time-slots {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .time-slot {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 10px;
+            border: 2px solid #e0e0e0;
+        }
+
+        .time-slot h3 {
+            color: #667eea;
+            margin-bottom: 10px;
+            font-size: 1.1em;
+        }
+
+        .staff-list {
+            list-style: none;
+            padding: 0;
+        }
+
+        .staff-list li {
+            padding: 5px 0;
+            color: #2c3e50;
+        }
+
+        .result-section {
+            display: none;
+            margin-top: 30px;
+            padding: 20px;
+            background: #e8f5e9;
+            border-radius: 10px;
+            border: 2px solid #4caf50;
+        }
+
+        .result-section h2 {
+            color: #2e7d32;
+        }
+
+        .download-btns {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+            flex-wrap: wrap;
+        }
+
+        .download-btn {
+            flex: 1;
+            min-width: 120px;
+            background: #27ae60;
+            color: white;
+            padding: 10px;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .download-btn:hover {
+            background: #229954;
+            transform: translateY(-2px);
+        }
+
+        .download-btn.print {
+            background: #3498db;
+        }
+
+        .download-btn.print:hover {
+            background: #2980b9;
+        }
+
+        .ocr-result {
+            background: #fff;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 15px 0;
+            border: 1px solid #ddd;
+            white-space: pre-wrap;
+            font-family: 'Consolas', monospace;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .alert {
+            padding: 12px 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+        }
+
+        .alert-info {
+            background: #d1ecf1;
+            border: 1px solid #bee5eb;
+            color: #0c5460;
+        }
+
+        .alert-success {
+            background: #d4edda;
+            border: 1px solid #c3e6cb;
+            color: #155724;
+        }
+
+        footer {
+            background: #2c3e50;
+            color: white;
+            text-align: center;
+            padding: 20px;
+            font-size: 0.9em;
+        }
+
+        @media print {
+            body {
+                background: white;
+                padding: 0;
+            }
+            .tab-navigation,
+            .btn,
+            .download-btns,
+            .section:not(.result-section) {
+                display: none !important;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🎪 統合シフト作成ツール</h1>
+            <p>写真読み取り・Excel読み取り・手動入力 - 選べる3つの方法</p>
+        </header>
+
+        <div class="content">
+            <div style="text-align: center; margin-bottom: 40px;">
+                <h2 style="color: #2c3e50; font-size: 1.8em; margin-bottom: 15px;">シフト作成方法を選択してください</h2>
+                <p style="color: #7f8c8d; font-size: 1.1em;">あなたに最適な方法でイベントのシフト表を簡単に作成</p>
+            </div>
+
+            <!-- ツールカード -->
+            <div class="tool-cards">
+                <!-- 写真読み取りツール -->
+                <a href="photo_shift_tool.html" class="tool-card">
+                    <div class="tool-card-icon">📸</div>
+                    <h3>写真から読み取り</h3>
+                    <p>タイムテーブルの写真をアップロードするだけで、AIが自動で文字を読み取ります</p>
+                    <ul>
+                        <li>OCR機能搭載</li>
+                        <li>日本語・英語対応</li>
+                        <li>スマホ撮影OK</li>
+                        <li>時間枠を自動抽出</li>
+                    </ul>
+                    <div class="tool-card-btn">このツールを使う →</div>
+                </a>
+
+                <!-- Excelツール -->
+                <a href="excel_shift_tool.html" class="tool-card">
+                    <div class="tool-card-icon">📊</div>
+                    <h3>Excelから読み取り</h3>
+                    <p>既に作成してあるExcelファイルから、スタッフの出演情報を自動で読み込みます</p>
+                    <ul>
+                        <li>複数の形式に対応</li>
+                        <li>リスト形式・マトリックス形式</li>
+                        <li>ドラッグ&ドロップ対応</li>
+                        <li>データを自動解析</li>
+                    </ul>
+                    <div class="tool-card-btn">このツールを使う →</div>
+                </a>
+
+                <!-- 手動入力ツール -->
+                <a href="manual_shift_tool.html" class="tool-card">
+                    <div class="tool-card-icon">✏️</div>
+                    <h3>手動で入力</h3>
+                    <p>スタッフごとの情報を直接入力。ファイルがなくても大丈夫です</p>
+                    <ul>
+                        <li>フォーム形式で簡単入力</li>
+                        <li>スタッフを1人ずつ追加</li>
+                        <li>時間帯をカンマで区切り</li>
+                        <li>リアルタイムプレビュー</li>
+                    </ul>
+                    <div class="tool-card-btn">このツールを使う →</div>
+                </a>
+            </div>
+
+            <!-- 機能説明 -->
+            <div style="margin-top: 50px; padding: 25px; background: #f8f9fa; border-radius: 12px;">
+                <h3 style="color: #667eea; margin-bottom: 20px; text-align: center; font-size: 1.4em;">🌟 すべてのツールで共通の機能</h3>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px;">
+                    <div style="text-align: center;">
+                        <div style="font-size: 2.5em; margin-bottom: 10px;">🎯</div>
+                        <strong>公平な割り当て</strong>
+                        <p style="font-size: 0.9em; color: #7f8c8d; margin-top: 5px;">勤務回数を自動で均等化</p>
+                    </div>
+                    <div style="text-align: center;">
+                        <div style="font-size: 2.5em; margin-bottom: 10px;">🖨️</div>
+                        <strong>印刷・保存</strong>
+                        <p style="font-size: 0.9em; color: #7f8c8d; margin-top: 5px;">PDF保存やHTML出力</p>
+                    </div>
+                    <div style="text-align: center;">
+                        <div style="font-size: 2.5em; margin-bottom: 10px;">📋</div>
+                        <strong>コピー機能</strong>
+                        <p style="font-size: 0.9em; color: #7f8c8d; margin-top: 5px;">テキストで簡単共有</p>
+                    </div>
+                    <div style="text-align: center;">
+                        <div style="font-size: 2.5em; margin-bottom: 10px;">📊</div>
+                        <strong>統計表示</strong>
+                        <p style="font-size: 0.9em; color: #7f8c8d; margin-top: 5px;">勤務回数を一目で確認</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <footer>
+            <p>🎪 統合シフト作成ツール - あなたに最適な方法でシフトを作成</p>
+        </footer>
+    </div>
+</body>
+</html>
+
+    <script>
+        // グローバル変数
+        let excelStaffAssignments = null;
+        let manualStaffCounter = 0;
+
+        // 手動入力用スタッフ行を追加
+        function addManualStaffRow() {
+            manualStaffCounter++;
+            const container = document.getElementById('manualStaffList');
+            const rowDiv = document.createElement('div');
+            rowDiv.className = 'manual-staff-row';
+            rowDiv.id = `manualStaff${manualStaffCounter}`;
+            rowDiv.style.cssText = 'background: #f8f9fa; padding: 15px; border-radius: 10px; margin-bottom: 15px; border: 2px solid #ddd; position: relative;';
+            
+            rowDiv.innerHTML = `
+                <button onclick="removeManualStaffRow(${manualStaffCounter})" 
+                        style="position: absolute; top: 10px; right: 10px; background: #e74c3c; color: white; border: none; 
+                               border-radius: 50%; width: 30px; height: 30px; cursor: pointer; font-size: 1.2em; line-height: 1;">
+                    ×
+                </button>
+                <div style="margin-bottom: 10px;">
+                    <label style="display: block; font-weight: 600; margin-bottom: 5px; color: #2c3e50;">
+                        👤 スタッフ名
+                    </label>
+                    <input type="text" id="manualName${manualStaffCounter}" 
+                           placeholder="例: 田中" 
+                           style="width: 100%; padding: 10px; border: 2px solid #ddd; border-radius: 8px; font-size: 1em;">
+                </div>
+                <div>
+                    <label style="display: block; font-weight: 600; margin-bottom: 5px; color: #2c3e50;">
+                        ⏰ 出演可能時間（カンマ区切り）
+                    </label>
+                    <input type="text" id="manualTime${manualStaffCounter}" 
+                           placeholder="例: 9:00-11:00 受付, 13:00-15:00 案内" 
+                           style="width: 100%; padding: 10px; border: 2px solid #ddd; border-radius: 8px; font-size: 1em;">
+                    <div style="font-size: 0.9em; color: #7f8c8d; margin-top: 5px;">
+                        複数の時間帯がある場合は、カンマで区切って入力してください
+                    </div>
+                </div>
+            `;
+            
+            container.appendChild(rowDiv);
+        }
+
+        // 手動入力のスタッフ行を削除
+        function removeManualStaffRow(id) {
+            const row = document.getElementById(`manualStaff${id}`);
+            if (row) {
+                row.remove();
+            }
+        }
+
+        // 手動入力内容を反映
+        function applyManualInput() {
+            const rows = document.querySelectorAll('.manual-staff-row');
+            if (rows.length === 0) {
+                alert('スタッフを追加してください');
+                return;
+            }
+
+            excelStaffAssignments = {};
+            let timeSlotSet = new Set();
+            let staffSet = new Set();
+            let hasEmptyFields = false;
+
+            rows.forEach(row => {
+                const id = row.id.replace('manualStaff', '');
+                const nameInput = document.getElementById(`manualName${id}`);
+                const timeInput = document.getElementById(`manualTime${id}`);
+                
+                if (!nameInput || !timeInput) return;
+                
+                const name = nameInput.value.trim();
+                const timeText = timeInput.value.trim();
+
+                if (!name || !timeText) {
+                    hasEmptyFields = true;
+                    return;
+                }
+
+                staffSet.add(name);
+                const times = timeText.split(',').map(t => t.trim()).filter(t => t);
+                excelStaffAssignments[name] = times;
+                
+                times.forEach(time => timeSlotSet.add(time));
+            });
+
+            if (hasEmptyFields) {
+                alert('すべてのスタッフ名と時間を入力してください');
+                return;
+            }
+
+            if (staffSet.size === 0) {
+                alert('少なくとも1人のスタッフを入力してください');
+                return;
+            }
+
+            // スタッフリストと時間枠を自動入力
+            document.getElementById('staffList').value = Array.from(staffSet).join('\n');
+            document.getElementById('timeSlots').value = Array.from(timeSlotSet).join('\n');
+
+            alert('✅ 手動入力内容を反映しました！\n下にスクロールして「シフトを自動作成」ボタンを押してください。');
+            
+            // スタッフリストセクションまでスクロール
+            document.getElementById('staffList').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
+        // 初期化処理
+        document.addEventListener('DOMContentLoaded', () => {
+            console.log('統合シフト作成ツール - 準備完了');
+            // 写真タブがデフォルトで選択されている状態
+        });
+
+        // タブ切り替え
+        function switchTab(tabName, event) {
+            // タブボタンの切り替え
+            document.querySelectorAll('.nav-tab').forEach(tab => tab.classList.remove('active'));
+            if (event && event.target) {
+                event.target.classList.add('active');
+            } else {
+                // イベントがない場合は、該当するタブボタンを探してactiveにする
+                const buttons = document.querySelectorAll('.nav-tab');
+                buttons.forEach(btn => {
+                    if (btn.getAttribute('onclick').includes(tabName)) {
+                        btn.classList.add('active');
+                    }
+                });
+            }
+
+            // タブコンテンツの切り替え
+            document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+            document.getElementById(tabName + 'Tab').classList.add('active');
+
+            // 手動入力タブを開いたときに、初回のみ1行追加
+            if (tabName === 'manual' && document.querySelectorAll('.manual-staff-row').length === 0) {
+                addManualStaffRow();
+            }
+        }
+
+        // Excelアップロード設定
+        const excelUploadArea = document.getElementById('excelUploadArea');
+        const excelInput = document.getElementById('excelInput');
+
+        if (excelUploadArea && excelInput) {
+            excelUploadArea.addEventListener('click', () => excelInput.click());
+        
+        excelUploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            excelUploadArea.classList.add('dragover');
+        });
+
+        excelUploadArea.addEventListener('dragleave', () => {
+            excelUploadArea.classList.remove('dragover');
+        });
+
+        excelUploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            excelUploadArea.classList.remove('dragover');
+            const file = e.dataTransfer.files[0];
+            if (file) handleExcelFile(file);
+        });
+
+        excelInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) handleExcelFile(file);
+        });
+        }
+
+        // Excelファイル処理
+        function handleExcelFile(file) {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    
+                    // 最初のシートを読み込む
+                    const sheetName = workbook.SheetNames[0];
+                    const sheet = workbook.Sheets[sheetName];
+                    const jsonData = XLSX.utils.sheet_to_json(sheet);
+
+                    if (jsonData.length === 0) {
+                        alert('Excelファイルにデータがありません');
+                        return;
+                    }
+
+                    // データ形式を判定して処理
+                    parseExcelData(jsonData);
+                    
+                    document.getElementById('excelSuccess').style.display = 'block';
+                    document.getElementById('excelPreviewSection').style.display = 'block';
+
+                } catch (error) {
+                    alert('Excelファイルの読み込みに失敗しました: ' + error.message);
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        // Excelデータの解析
+        function parseExcelData(data) {
+            const columns = Object.keys(data[0]);
+            excelStaffAssignments = {};
+            let timeSlotSet = new Set();
+            let staffSet = new Set();
+
+            // パターン1: 「名前」と「出演時間」列がある場合
+            if (columns.includes('名前') && (columns.includes('出演時間') || columns.includes('時間') || columns.includes('時間帯'))) {
+                const timeCol = columns.find(c => c.includes('時間') || c.includes('出演'));
+                data.forEach(row => {
+                    const name = row['名前'];
+                    const time = row[timeCol];
+                    if (name && time) {
+                        if (!excelStaffAssignments[name]) {
+                            excelStaffAssignments[name] = [];
+                        }
+                        excelStaffAssignments[name].push(time);
+                        timeSlotSet.add(time);
+                        staffSet.add(name);
+                    }
+                });
+            }
+            // パターン2: マトリックス形式（名前列 + 時間帯列）
+            else if (columns.includes('名前')) {
+                const timeColumns = columns.filter(c => c !== '名前');
+                data.forEach(row => {
+                    const name = row['名前'];
+                    if (name) {
+                        staffSet.add(name);
+                        excelStaffAssignments[name] = [];
+                        timeColumns.forEach(timeCol => {
+                            const value = row[timeCol];
+                            // ○、×、可、不可などで判定
+                            if (value && (value === '○' || value === '可' || value === 'O' || value === 'o' || 
+                                         value.toString().toLowerCase() === 'yes' || value === '◎')) {
+                                excelStaffAssignments[name].push(timeCol);
+                                timeSlotSet.add(timeCol);
+                            }
+                        });
+                    }
+                });
+            }
+            // パターン3: 最初の列が名前、以降が時間枠
+            else {
+                const nameCol = columns[0];
+                const timeColumns = columns.slice(1);
+                data.forEach(row => {
+                    const name = row[nameCol];
+                    if (name) {
+                        staffSet.add(name);
+                        excelStaffAssignments[name] = [];
+                        timeColumns.forEach(timeCol => {
+                            const value = row[timeCol];
+                            if (value && (value === '○' || value === '可' || value === 'O' || value === 'o' || 
+                                         value.toString().toLowerCase() === 'yes' || value === '◎')) {
+                                excelStaffAssignments[name].push(timeCol);
+                                timeSlotSet.add(timeCol);
+                            }
+                        });
+                    }
+                });
+            }
+
+            // スタッフリストと時間枠を自動入力
+            document.getElementById('staffList').value = Array.from(staffSet).join('\n');
+            if (timeSlotSet.size > 0) {
+                document.getElementById('timeSlots').value = Array.from(timeSlotSet).join('\n');
+            }
+
+            // プレビュー表示
+            displayExcelPreview();
+        }
+
+        // Excelデータのプレビュー表示
+        function displayExcelPreview() {
+            let html = '<table style="width: 100%; border-collapse: collapse; font-size: 0.9em;">';
+            html += '<tr style="background: #667eea; color: white;"><th style="padding: 8px; border: 1px solid #ddd;">スタッフ名</th><th style="padding: 8px; border: 1px solid #ddd;">出演時間</th></tr>';
+            
+            for (const [name, times] of Object.entries(excelStaffAssignments)) {
+                html += `<tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>${name}</strong></td>`;
+                html += `<td style="padding: 8px; border: 1px solid #ddd;">${times.length > 0 ? times.join(', ') : 'なし'}</td></tr>`;
+            }
+            
+            html += '</table>';
+            document.getElementById('excelPreview').innerHTML = html;
+        }
+
+        // 画像アップロード設定
+        const imageUploadArea = document.getElementById('imageUploadArea');
+        const imageInput = document.getElementById('imageInput');
+        const previewImage = document.getElementById('previewImage');
+
+        if (imageUploadArea && imageInput) {
+            imageUploadArea.addEventListener('click', () => imageInput.click());
+        
+        imageUploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            imageUploadArea.classList.add('dragover');
+        });
+
+        imageUploadArea.addEventListener('dragleave', () => {
+            imageUploadArea.classList.remove('dragover');
+        });
+
+        imageUploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            imageUploadArea.classList.remove('dragover');
+            const file = e.dataTransfer.files[0];
+            if (file && file.type.startsWith('image/')) {
+                handleImage(file);
+            }
+        });
+
+        imageInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) handleImage(file);
+        });
+        }
+
+        // 画像処理とOCR
+        async function handleImage(file) {
+            // プレビュー表示
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                previewImage.src = e.target.result;
+                previewImage.style.display = 'block';
+            };
+            reader.readAsDataURL(file);
+
+            // OCR実行
+            document.getElementById('ocrLoading').classList.add('active');
+            document.getElementById('ocrResultSection').style.display = 'none';
+
+            try {
+                const result = await Tesseract.recognize(
+                    file,
+                    'jpn+eng',
+                    {
+                        logger: m => {
+                            if (m.status === 'recognizing text') {
+                                console.log(`進捗: ${(m.progress * 100).toFixed(0)}%`);
+                            }
+                        }
+                    }
+                );
+
+                const text = result.data.text;
+                document.getElementById('ocrText').textContent = text;
+                document.getElementById('ocrResultSection').style.display = 'block';
+                
+                // 時間枠を自動抽出して入力欄に設定
+                autoFillTimeSlots(text);
+
+            } catch (error) {
+                alert('文字の読み取りに失敗しました: ' + error.message);
+            } finally {
+                document.getElementById('ocrLoading').classList.remove('active');
+            }
+        }
+
+        // 時間枠の自動抽出
+        function autoFillTimeSlots(text) {
+            const timePattern = /(\d{1,2}[:：時]\d{2}[\s分]?[-〜~～]\s*\d{1,2}[:：時]\d{2}[\s分]?)\s*(.+)/g;
+            const matches = [];
+            let match;
+            
+            while ((match = timePattern.exec(text)) !== null) {
+                const timeRange = match[1].replace(/[：時分]/g, ':').replace(/[-〜~～]/g, '-').trim();
+                const description = match[2].trim().split(/\n/)[0].substring(0, 30);
+                matches.push(`${timeRange} ${description}`);
+            }
+
+            if (matches.length > 0) {
+                document.getElementById('timeSlots').value = matches.join('\n');
+            }
+        }
+
+        // シフト生成
+        function generateShift() {
+            const eventName = document.getElementById('eventName').value || 'イベント';
+            const eventDate = document.getElementById('eventDate').value;
+            const staffInput = document.getElementById('staffList').value.trim();
+            const timeSlotsInput = document.getElementById('timeSlots').value.trim();
+            const staffPerSlot = parseInt(document.getElementById('staffPerSlot').value);
+
+            if (!staffInput || !timeSlotsInput) {
+                alert('スタッフリストと時間枠を入力してください');
+                return;
+            }
+
+            const staffList = staffInput.split('\n').map(s => s.trim()).filter(s => s);
+            const timeSlots = timeSlotsInput.split('\n').map(s => s.trim()).filter(s => s);
+
+            if (staffList.length < staffPerSlot) {
+                alert('スタッフの人数が足りません');
+                return;
+            }
+
+            const shifts = [];
+            const staffCount = {};
+            staffList.forEach(staff => staffCount[staff] = 0);
+
+            timeSlots.forEach(slot => {
+                // Excelの出演スケジュールを考慮してスタッフをフィルタリング
+                let availableStaff = [...staffList];
+                if (excelStaffAssignments && Object.keys(excelStaffAssignments).length > 0) {
+                    availableStaff = staffList.filter(staff => {
+                        if (excelStaffAssignments[staff]) {
+                            // この時間枠にこのスタッフが出演するか確認
+                            return excelStaffAssignments[staff].some(performance => {
+                                return slot.includes(performance.trim());
+                            });
+                        }
+                        return true; // Excelに記載がない場合は利用可能とする
+                    });
+                }
+
+                // 勤務回数が少ない順にソート
+                const sortedStaff = availableStaff.sort((a, b) => staffCount[a] - staffCount[b]);
+                const selectedStaff = sortedStaff.slice(0, Math.min(staffPerSlot, availableStaff.length));
+                
+                selectedStaff.forEach(staff => staffCount[staff]++);
+
+                shifts.push({
+                    slot: slot,
+                    staff: selectedStaff
+                });
+
+                // ランダムシャッフルで次回の選択にバリエーション
+                availableStaff.sort(() => Math.random() - 0.5);
+            });
+
+            displayResult(eventName, eventDate, shifts, staffCount);
+        }
+
+        function displayResult(eventName, eventDate, shifts, staffCount) {
+            let html = `
+                <div style="text-align: center; margin-bottom: 20px;">
+                    <h3 style="color: #2c3e50; font-size: 1.5em;">${eventName}</h3>
+                    <p style="color: #7f8c8d;">📅 ${new Date(eventDate + 'T00:00:00').toLocaleDateString('ja-JP', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' })}</p>
+                </div>
+                <div class="time-slots">
+            `;
+
+            shifts.forEach(shift => {
+                html += `
+                    <div class="time-slot">
+                        <h3>⏰ ${shift.slot}</h3>
+                        <ul class="staff-list">
+                            ${shift.staff.map(s => `<li>👤 ${s}</li>`).join('')}
+                        </ul>
+                    </div>
+                `;
+            });
+
+            html += '</div>';
+
+            html += '<div style="margin-top: 30px; padding: 15px; background: white; border-radius: 10px;">';
+            html += '<h3 style="color: #667eea; margin-bottom: 10px;">📊 スタッフ勤務回数</h3>';
+            html += '<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px;">';
+            
+            Object.entries(staffCount).sort((a, b) => b[1] - a[1]).forEach(([name, count]) => {
+                html += `<div style="padding: 8px; background: #f8f9fa; border-radius: 5px; text-align: center;">
+                    <strong>${name}</strong>: ${count}回
+                </div>`;
+            });
+            
+            html += '</div></div>';
+
+            document.getElementById('shiftResult').innerHTML = html;
+            document.getElementById('resultSection').style.display = 'block';
+            document.getElementById('resultSection').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function copyToClipboard() {
+            const eventName = document.getElementById('eventName').value || 'イベント';
+            const eventDate = document.getElementById('eventDate').value;
+            
+            let text = `${eventName}\n`;
+            text += `日時: ${new Date(eventDate + 'T00:00:00').toLocaleDateString('ja-JP')}\n\n`;
+            text += '【シフト表】\n';
+            
+            const slots = document.querySelectorAll('.time-slot');
+            slots.forEach(slot => {
+                const title = slot.querySelector('h3').textContent;
+                const staff = Array.from(slot.querySelectorAll('li')).map(li => li.textContent.replace('👤 ', '')).join(', ');
+                text += `\n${title}\n担当: ${staff}\n`;
+            });
+
+            navigator.clipboard.writeText(text).then(() => {
+                alert('📋 クリップボードにコピーしました！');
+            }).catch(() => {
+                alert('コピーに失敗しました');
+            });
+        }
+
+        function downloadHTML() {
+            const eventName = document.getElementById('eventName').value || 'イベント';
+            const resultContent = document.getElementById('shiftResult').innerHTML;
+            
+            const html = `<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <title>${eventName} - シフト表</title>
+    <style>
+        body { font-family: 'Yu Gothic', sans-serif; padding: 20px; background: #f5f5f5; }
+        .container { max-width: 900px; margin: 0 auto; background: white; padding: 30px; border-radius: 10px; }
+        .time-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 15px; margin-top: 20px; }
+        .time-slot { background: #f8f9fa; padding: 15px; border-radius: 10px; border: 2px solid #e0e0e0; }
+        .time-slot h3 { color: #667eea; margin-bottom: 10px; }
+        .staff-list { list-style: none; padding: 0; }
+        .staff-list li { padding: 5px 0; }
+        @media print { body { background: white; } }
+    </style>
+</head>
+<body>
+    <div class="container">${resultContent}</div>
+</body>
+</html>`;
+
+            const blob = new Blob([html], { type: 'text/html' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${eventName}_シフト表.html`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+    </script>
+</body>
+</html>

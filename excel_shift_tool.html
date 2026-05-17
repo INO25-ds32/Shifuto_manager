@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Excelシフト作成ツール</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', 'Yu Gothic', 'Meiryo', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+        }
+
+        header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        header h1 {
+            font-size: 2em;
+            margin-bottom: 5px;
+        }
+
+        .back-link {
+            display: inline-block;
+            margin-bottom: 10px;
+            color: white;
+            text-decoration: none;
+            padding: 8px 15px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 5px;
+            transition: all 0.3s;
+        }
+
+        .back-link:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        .content {
+            padding: 30px;
+        }
+
+        .section {
+            margin-bottom: 30px;
+        }
+
+        .section h2 {
+            color: #667eea;
+            margin-bottom: 15px;
+            font-size: 1.3em;
+            border-bottom: 2px solid #667eea;
+            padding-bottom: 8px;
+        }
+
+        .upload-area {
+            border: 3px dashed #667eea;
+            border-radius: 12px;
+            padding: 40px;
+            text-align: center;
+            background: #f8f9fa;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .upload-area:hover {
+            border-color: #764ba2;
+            background: #f0f2ff;
+            transform: scale(1.02);
+        }
+
+        .upload-area.dragover {
+            border-color: #27ae60;
+            background: #e8f5e9;
+        }
+
+        .upload-icon {
+            font-size: 3em;
+            margin-bottom: 15px;
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        .input-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 5px;
+            color: #2c3e50;
+        }
+
+        input[type="text"],
+        input[type="date"],
+        input[type="number"],
+        textarea {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 1em;
+            transition: border-color 0.3s;
+        }
+
+        input:focus,
+        textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        textarea {
+            resize: vertical;
+            min-height: 120px;
+            font-family: 'Consolas', monospace;
+        }
+
+        .hint {
+            font-size: 0.9em;
+            color: #7f8c8d;
+            margin-top: 5px;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 12px 30px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1.1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            width: 100%;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn:disabled {
+            background: #bdc3c7;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .time-slots {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .time-slot {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 10px;
+            border: 2px solid #e0e0e0;
+        }
+
+        .time-slot h3 {
+            color: #667eea;
+            margin-bottom: 10px;
+            font-size: 1.1em;
+        }
+
+        .staff-list {
+            list-style: none;
+            padding: 0;
+        }
+
+        .staff-list li {
+            padding: 5px 0;
+            color: #2c3e50;
+        }
+
+        .result-section {
+            margin-top: 30px;
+            padding: 20px;
+            background: #e8f5e9;
+            border-radius: 10px;
+            border: 2px solid #4caf50;
+        }
+
+        .result-section.empty {
+            background: #f8f9fa;
+            border: 2px dashed #ddd;
+        }
+
+        .result-section h2 {
+            color: #2e7d32;
+        }
+
+        .download-btns {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+            flex-wrap: wrap;
+        }
+
+        .download-btn {
+            flex: 1;
+            min-width: 120px;
+            background: #27ae60;
+            color: white;
+            padding: 10px;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .download-btn:hover {
+            background: #229954;
+            transform: translateY(-2px);
+        }
+
+        .download-btn.print {
+            background: #3498db;
+        }
+
+        .download-btn.print:hover {
+            background: #2980b9;
+        }
+
+        .alert {
+            padding: 12px 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+        }
+
+        .alert-info {
+            background: #d1ecf1;
+            border: 1px solid #bee5eb;
+            color: #0c5460;
+        }
+
+        .alert-success {
+            background: #d4edda;
+            border: 1px solid #c3e6cb;
+            color: #155724;
+        }
+
+        footer {
+            background: #2c3e50;
+            color: white;
+            text-align: center;
+            padding: 20px;
+            font-size: 0.9em;
+        }
+
+        @media print {
+            body {
+                background: white;
+                padding: 0;
+            }
+            .btn,
+            .download-btns,
+            .section:not(.result-section) {
+                display: none !important;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <a href="index.html" class="back-link">← メニューに戻る</a>
+            <h1>📊 Excelシフト作成ツール</h1>
+            <p>Excelファイルからシフトを自動作成</p>
+        </header>
+
+        <div class="content">
+            <!-- イベント情報 -->
+            <div class="section">
+                <h2>📅 イベント情報</h2>
+                <div class="input-group">
+                    <label for="eventName">イベント名</label>
+                    <input type="text" id="eventName" placeholder="例: 文化祭、体育祭、オープンキャンパス">
+                </div>
+                <div class="input-group">
+                    <label for="eventDate">開催日</label>
+                    <input type="date" id="eventDate" value="2026-02-15">
+                </div>
+            </div>
+
+            <!-- Excelファイル読み取り -->
+            <div class="section">
+                <h2>📊 Excelファイルをアップロード</h2>
+                <div class="alert alert-info">
+                    💡 各スタッフの出演情報が記載されたExcelファイルをアップロードしてください
+                </div>
+                <div class="upload-area" id="excelUploadArea">
+                        <div class="upload-icon" id="uploadIcon">📄</div>
+                        <div style="font-size: 1.2em; color: #667eea; margin-bottom: 10px;" id="uploadText">
+                            Excelファイルをドロップ
+                        </div>
+                        <div style="color: #7f8c8d;" id="uploadSubText">または、クリックして選択</div>
+                        <label for="excelInput" style="display:inline-block; margin-top:12px; padding:8px 24px; background:linear-gradient(135deg,#667eea,#764ba2); color:white; border-radius:8px; cursor:pointer; font-weight:bold;" id="uploadLabel">
+                            📂 ファイルを選択（.xlsx, .xls）
+                        </label>
+                        <div id="uploadedFileName" style="display:none; margin-top: 10px; font-weight: bold; color: #27ae60; font-size: 1em; word-break: break-all;"></div>
+                </div>
+                <input type="file" id="excelInput" accept=".xlsx,.xls" style="display:none;">
+
+                <div class="alert alert-success" id="excelSuccess" style="display: none; margin-top: 20px;">
+                    ✅ Excelファイルを読み込みました！
+                </div>
+
+                <div id="excelPreviewSection" style="display: none; margin-top: 20px;">
+                    <h3 style="color: #667eea; margin-bottom: 10px;">📋 読み込んだデータ</h3>
+                    <div style="background: #f8f9fa; padding: 15px; border-radius: 10px; max-height: 400px; overflow-y: auto;">
+                        <div id="excelPreview"></div>
+                    </div>
+                </div>
+
+                <div style="margin-top: 20px; padding: 15px; background: #fff3cd; border-radius: 8px; border: 1px solid #ffc107;">
+                    <strong>📝 Excelファイルの形式例:</strong>
+                    <div style="margin-top: 10px; font-size: 0.9em;">
+                        <strong>パターン1: 出演リスト形式</strong>
+                        <table style="width: 100%; margin-top: 5px; border-collapse: collapse; font-size: 0.85em;">
+                            <tr style="background: #e0e0e0;">
+                                <th style="border: 1px solid #999; padding: 5px;">名前</th>
+                                <th style="border: 1px solid #999; padding: 5px;">出演時間</th>
+                            </tr>
+                            <tr>
+                                <td style="border: 1px solid #ddd; padding: 5px;">田中</td>
+                                <td style="border: 1px solid #ddd; padding: 5px;">9:00-11:00 受付</td>
+                            </tr>
+                            <tr>
+                                <td style="border: 1px solid #ddd; padding: 5px;">佐藤</td>
+                                <td style="border: 1px solid #ddd; padding: 5px;">11:00-13:00 案内</td>
+                            </tr>
+                        </table>
+                        <div style="margin-top: 10px;">
+                            <strong>パターン2: マトリックス形式</strong>
+                            <table style="width: 100%; margin-top: 5px; border-collapse: collapse; font-size: 0.85em;">
+                                <tr style="background: #e0e0e0;">
+                                    <th style="border: 1px solid #999; padding: 5px;">名前</th>
+                                    <th style="border: 1px solid #999; padding: 5px;">9:00-11:00</th>
+                                    <th style="border: 1px solid #999; padding: 5px;">11:00-13:00</th>
+                                </tr>
+                                <tr>
+                                    <td style="border: 1px solid #ddd; padding: 5px;">田中</td>
+                                    <td style="border: 1px solid #ddd; padding: 5px;">○</td>
+                                    <td style="border: 1px solid #ddd; padding: 5px;">×</td>
+                                </tr>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- スタッフリスト -->
+            <div class="section">
+                <h2>👥 スタッフリスト</h2>
+                <div class="input-group">
+                    <label for="staffList">スタッフ名（1行に1人）</label>
+                    <textarea id="staffList" placeholder="田中
+佐藤
+鈴木
+高橋
+伊藤"></textarea>
+                    <div class="hint">Excelから自動的に読み込まれます。手動で編集も可能です。</div>
+                </div>
+            </div>
+
+            <!-- 時間枠設定 -->
+            <div class="section">
+                <h2>⏰ 時間枠設定</h2>
+                <div class="input-group">
+                    <label for="timeSlots">時間枠（1行に1つ）</label>
+                    <textarea id="timeSlots" placeholder="9:00-11:00 受付
+11:00-13:00 会場案内
+13:00-15:00 イベント運営
+15:00-17:00 片付け"></textarea>
+                    <div class="hint">Excelから自動的に読み込まれます。手動で編集も可能です。</div>
+                </div>
+                <div class="input-group">
+                    <label for="staffPerSlot">各時間枠の必要人数</label>
+                    <input type="number" id="staffPerSlot" value="2" min="1" max="10">
+                </div>
+            </div>
+
+            <button class="btn" onclick="generateShift()">🚀 シフトを自動作成</button>
+
+            <!-- 結果表示 -->
+            <div class="result-section empty" id="resultSection">
+                <h2>✅ シフト表</h2>
+                <div id="shiftResult">
+                    <div style="text-align: center; padding: 40px; color: #7f8c8d;">
+                        <div style="font-size: 3em; margin-bottom: 15px;">📋</div>
+                        <p style="font-size: 1.1em;">シフトを生成するとここに表示されます</p>
+                        <p style="font-size: 0.9em; margin-top: 10px;">上記の情報を入力して「シフトを自動作成」ボタンを押してください</p>
+                    </div>
+                </div>
+                <div class="download-btns" id="downloadBtns" style="display: none;">
+                    <button class="download-btn print" onclick="window.print()">🖨️ 印刷</button>
+                    <button class="download-btn" onclick="copyToClipboard()">📋 コピー</button>
+                    <button class="download-btn" onclick="downloadHTML()">💾 HTML保存</button>
+                    <button class="download-btn" onclick="downloadExcel()">📊 Excel保存</button>
+                </div>
+            </div>
+        </div>
+
+        <footer>
+            <p>📊 Excelシフト作成ツール v1.0</p>
+        </footer>
+    </div>
+
+    <script>
+        let excelStaffAssignments = null;
+
+        // Excelアップロード設定
+        const excelUploadArea = document.getElementById('excelUploadArea');
+        const excelInput = document.getElementById('excelInput');
+
+        excelInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) handleExcelFile(file);
+        });
+
+        if (excelUploadArea) {
+            excelUploadArea.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                excelUploadArea.classList.add('dragover');
+            });
+
+            excelUploadArea.addEventListener('dragleave', () => {
+                excelUploadArea.classList.remove('dragover');
+            });
+
+            excelUploadArea.addEventListener('drop', (e) => {
+                e.preventDefault();
+                excelUploadArea.classList.remove('dragover');
+                const file = e.dataTransfer.files[0];
+                if (file) handleExcelFile(file);
+            });
+        }
+
+        // Excelファイル処理
+        function handleExcelFile(file) {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    
+                    const sheetName = workbook.SheetNames[0];
+                    const sheet = workbook.Sheets[sheetName];
+                    const jsonData = XLSX.utils.sheet_to_json(sheet);
+
+                    if (jsonData.length === 0) {
+                        alert('Excelファイルにデータがありません');
+                        return;
+                    }
+
+                    parseExcelData(jsonData);
+                    
+                    // ファイル名をupload-areaに表示
+                    document.getElementById('uploadIcon').textContent = '✅';
+                    document.getElementById('uploadText').textContent = 'アップロード完了';
+                    document.getElementById('uploadSubText').style.display = 'none';
+                    document.getElementById('uploadLabel').textContent = '📂 別のファイルに変更';
+                    const fileNameEl = document.getElementById('uploadedFileName');
+                    fileNameEl.textContent = '📂 ' + file.name;
+                    fileNameEl.style.display = 'block';
+
+                    document.getElementById('excelSuccess').style.display = 'block';
+                    document.getElementById('excelPreviewSection').style.display = 'block';
+
+                } catch (error) {
+                    alert('Excelファイルの読み込みに失敗しました: ' + error.message);
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        // Excelデータの解析
+        function parseExcelData(data) {
+            const columns = Object.keys(data[0]);
+            excelStaffAssignments = {};
+            let timeSlotSet = new Set();
+            let staffSet = new Set();
+
+            if (columns.includes('名前') && (columns.includes('出演時間') || columns.includes('時間') || columns.includes('時間帯'))) {
+                const timeCol = columns.find(c => c.includes('時間') || c.includes('出演'));
+                data.forEach(row => {
+                    const name = row['名前'];
+                    const time = row[timeCol];
+                    if (name && time) {
+                        if (!excelStaffAssignments[name]) {
+                            excelStaffAssignments[name] = [];
+                        }
+                        excelStaffAssignments[name].push(time);
+                        timeSlotSet.add(time);
+                        staffSet.add(name);
+                    }
+                });
+            }
+            else if (columns.includes('名前')) {
+                const timeColumns = columns.filter(c => c !== '名前');
+                data.forEach(row => {
+                    const name = row['名前'];
+                    if (name) {
+                        staffSet.add(name);
+                        excelStaffAssignments[name] = [];
+                        timeColumns.forEach(timeCol => {
+                            const value = row[timeCol];
+                            if (value && (value === '○' || value === '可' || value === 'O' || value === 'o' || 
+                                         value.toString().toLowerCase() === 'yes' || value === '◎')) {
+                                excelStaffAssignments[name].push(timeCol);
+                                timeSlotSet.add(timeCol);
+                            }
+                        });
+                    }
+                });
+            }
+            else {
+                const nameCol = columns[0];
+                const timeColumns = columns.slice(1);
+                data.forEach(row => {
+                    const name = row[nameCol];
+                    if (name) {
+                        staffSet.add(name);
+                        excelStaffAssignments[name] = [];
+                        timeColumns.forEach(timeCol => {
+                            const value = row[timeCol];
+                            if (value && (value === '○' || value === '可' || value === 'O' || value === 'o' || 
+                                         value.toString().toLowerCase() === 'yes' || value === '◎')) {
+                                excelStaffAssignments[name].push(timeCol);
+                                timeSlotSet.add(timeCol);
+                            }
+                        });
+                    }
+                });
+            }
+
+            document.getElementById('staffList').value = Array.from(staffSet).join('\n');
+            if (timeSlotSet.size > 0) {
+                document.getElementById('timeSlots').value = Array.from(timeSlotSet).join('\n');
+            }
+
+            displayExcelPreview();
+        }
+
+        // Excelデータのプレビュー表示
+        function displayExcelPreview() {
+            let html = '<table style="width: 100%; border-collapse: collapse; font-size: 0.9em;">';
+            html += '<tr style="background: #667eea; color: white;"><th style="padding: 8px; border: 1px solid #ddd;">スタッフ名</th><th style="padding: 8px; border: 1px solid #ddd;">出演時間</th></tr>';
+            
+            for (const [name, times] of Object.entries(excelStaffAssignments)) {
+                html += `<tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>${name}</strong></td>`;
+                html += `<td style="padding: 8px; border: 1px solid #ddd;">${times.length > 0 ? times.join(', ') : 'なし'}</td></tr>`;
+            }
+            
+            html += '</table>';
+            document.getElementById('excelPreview').innerHTML = html;
+        }
+
+        // シフト生成
+        function generateShift() {
+            const eventName = document.getElementById('eventName').value || 'イベント';
+            const eventDate = document.getElementById('eventDate').value;
+            const staffInput = document.getElementById('staffList').value.trim();
+            const timeSlotsInput = document.getElementById('timeSlots').value.trim();
+            const staffPerSlot = parseInt(document.getElementById('staffPerSlot').value);
+
+            if (!staffInput || !timeSlotsInput) {
+                alert('スタッフリストと時間枠を入力してください');
+                return;
+            }
+
+            const staffList = staffInput.split('\n').map(s => s.trim()).filter(s => s);
+            const timeSlots = timeSlotsInput.split('\n').map(s => s.trim()).filter(s => s);
+
+            if (staffList.length < staffPerSlot) {
+                alert('スタッフの人数が足りません');
+                return;
+            }
+
+            const shifts = [];
+            const staffCount = {};
+            staffList.forEach(staff => staffCount[staff] = 0);
+
+            timeSlots.forEach(slot => {
+                let availableStaff = [...staffList];
+                if (excelStaffAssignments && Object.keys(excelStaffAssignments).length > 0) {
+                    availableStaff = staffList.filter(staff => {
+                        if (excelStaffAssignments[staff]) {
+                            return excelStaffAssignments[staff].some(performance => {
+                                return slot.includes(performance.trim());
+                            });
+                        }
+                        return true;
+                    });
+                }
+
+                const sortedStaff = availableStaff.sort((a, b) => staffCount[a] - staffCount[b]);
+                const selectedStaff = sortedStaff.slice(0, Math.min(staffPerSlot, availableStaff.length));
+                
+                selectedStaff.forEach(staff => staffCount[staff]++);
+
+                shifts.push({
+                    slot: slot,
+                    staff: selectedStaff
+                });
+
+                availableStaff.sort(() => Math.random() - 0.5);
+            });
+
+            displayResult(eventName, eventDate, shifts, staffCount);
+        }
+
+        function displayResult(eventName, eventDate, shifts, staffCount) {
+            let html = `
+                <div style="text-align: center; margin-bottom: 20px;">
+                    <h3 style="color: #2c3e50; font-size: 1.5em;">${eventName}</h3>
+                    <p style="color: #7f8c8d;">📅 ${new Date(eventDate + 'T00:00:00').toLocaleDateString('ja-JP', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' })}</p>
+                </div>
+                <div class="time-slots">
+            `;
+
+            shifts.forEach(shift => {
+                html += `
+                    <div class="time-slot">
+                        <h3>⏰ ${shift.slot}</h3>
+                        <ul class="staff-list">
+                            ${shift.staff.map(s => `<li>👤 ${s}</li>`).join('')}
+                        </ul>
+                    </div>
+                `;
+            });
+
+            html += '</div>';
+
+            html += '<div style="margin-top: 30px; padding: 15px; background: white; border-radius: 10px;">';
+            html += '<h3 style="color: #667eea; margin-bottom: 10px;">📊 スタッフ勤務回数</h3>';
+            html += '<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px;">';
+            
+            Object.entries(staffCount).sort((a, b) => b[1] - a[1]).forEach(([name, count]) => {
+                html += `<div style="padding: 8px; background: #f8f9fa; border-radius: 5px; text-align: center;">
+                    <strong>${name}</strong>: ${count}回
+                </div>`;
+            });
+            
+            html += '</div></div>';
+
+            document.getElementById('shiftResult').innerHTML = html;
+            document.getElementById('resultSection').classList.remove('empty');
+            document.getElementById('downloadBtns').style.display = 'flex';
+            document.getElementById('resultSection').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function copyToClipboard() {
+            const eventName = document.getElementById('eventName').value || 'イベント';
+            const eventDate = document.getElementById('eventDate').value;
+            
+            let text = `${eventName}\n`;
+            text += `日時: ${new Date(eventDate + 'T00:00:00').toLocaleDateString('ja-JP')}\n\n`;
+            text += '【シフト表】\n';
+            
+            const slots = document.querySelectorAll('.time-slot');
+            slots.forEach(slot => {
+                const title = slot.querySelector('h3').textContent;
+                const staff = Array.from(slot.querySelectorAll('li')).map(li => li.textContent.replace('👤 ', '')).join(', ');
+                text += `\n${title}\n担当: ${staff}\n`;
+            });
+
+            navigator.clipboard.writeText(text).then(() => {
+                alert('📋 クリップボードにコピーしました！');
+            }).catch(() => {
+                alert('コピーに失敗しました');
+            });
+        }
+
+        function downloadHTML() {
+            const eventName = document.getElementById('eventName').value || 'イベント';
+            const resultContent = document.getElementById('shiftResult').innerHTML;
+            
+            const html = `<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <title>${eventName} - シフト表</title>
+    <style>
+        body { font-family: 'Yu Gothic', sans-serif; padding: 20px; background: #f5f5f5; }
+        .container { max-width: 900px; margin: 0 auto; background: white; padding: 30px; border-radius: 10px; }
+        .time-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 15px; margin-top: 20px; }
+        .time-slot { background: #f8f9fa; padding: 15px; border-radius: 10px; border: 2px solid #e0e0e0; }
+        .time-slot h3 { color: #667eea; margin-bottom: 10px; }
+        .staff-list { list-style: none; padding: 0; }
+        .staff-list li { padding: 5px 0; }
+        @media print { body { background: white; } }
+    </style>
+</head>
+<body>
+    <div class="container">${resultContent}</div>
+</body>
+</html>`;
+
+
+const blob = new Blob([html], { type: 'text/html' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${eventName}_シフト表.html`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function downloadExcel() {
+            const eventName = document.getElementById('eventName').value || 'イベント';
+            const eventDate = document.getElementById('eventDate').value;
+            const dateStr = eventDate ? new Date(eventDate + 'T00:00:00').toLocaleDateString('ja-JP') : '';
+            
+            // Excelワークブックを作成
+            const wb = XLSX.utils.book_new();
+            
+            // シフトデータを配列に変換
+            const data = [[eventName], [`日時: ${dateStr}`], ['']];
+            data.push(['時間枠', '担当スタッフ']);
+            
+            const slots = document.querySelectorAll('.time-slot');
+            slots.forEach(slot => {
+                const title = slot.querySelector('h3').textContent;
+                const staffItems = slot.querySelectorAll('.staff-list li');
+                const staff = Array.from(staffItems).map(li => li.textContent).join(', ');
+                data.push([title, staff]);
+            });
+            
+            // ワークシートを作成
+            const ws = XLSX.utils.aoa_to_sheet(data);
+            
+            // 列幅を設定
+            ws['!cols'] = [
+                { wch: 30 },
+                { wch: 50 }
+            ];
+            
+            // ワークブックにワークシートを追加
+            XLSX.utils.book_append_sheet(wb, ws, 'シフト表');
+            
+            // Excelファイルとしてダウンロード
+            XLSX.writeFile(wb, `${eventName}_シフト表.xlsx`);
+        }
+    </script>
+</body>
+</html>
